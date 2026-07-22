@@ -1,0 +1,30 @@
+TELEGRAM CONSENT CAMPAIGN MANAGER - QUICK START
+================================================
+
+1. Install Node.js 24 LTS from nodejs.org.
+2. Extract this project to a normal writable folder, for example:
+   C:\TelegramConsentCampaignManager
+3. Double-click INSTALL_AND_RUN.bat.
+4. In Telegram, open @BotFather and create a bot with /newbot.
+5. Copy the token issued by @BotFather.
+6. In the desktop app, open Bot Setup, paste the token, and select Save and verify.
+7. Select Start listener.
+8. Copy the bot acquisition link displayed by the app.
+9. A user opens the link, presses Start, then presses Subscribe.
+10. Confirm that the user appears under Subscribers with status Active.
+11. Open Campaigns, create a campaign, and select Start now.
+12. The app sends only to Active subscribers and includes an Unsubscribe button.
+
+TO BUILD A WINDOWS EXECUTABLE FOLDER
+------------------------------------
+Double-click BUILD_WINDOWS_APP.bat.
+The executable will be created inside:
+  dist\Telegram Consent Campaign Manager-win32-x64
+
+IMPORTANT
+---------
+- Never share the @BotFather token.
+- Keep the app running to receive /start and unsubscribe events through long polling.
+- Back up the database regularly from Settings.
+- Do not manually add strangers as active subscribers. The app intentionally has no such feature.
+- The first Windows build is unsigned, so SmartScreen may show an Unknown Publisher warning.

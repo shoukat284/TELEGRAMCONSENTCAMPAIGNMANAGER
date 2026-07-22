@@ -1,0 +1,23 @@
+{
+  "name": "telegram-consent-campaign-manager",
+  "productName": "Telegram Consent Campaign Manager",
+  "version": "1.0.0",
+  "description": "Consent-based Telegram bot subscription and campaign manager for Windows desktop.",
+  "main": "main.js",
+  "author": "OpenAI",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/check.js",
+    "test": "node scripts/test.js",
+    "package:win": "electron-packager . \"Telegram Consent Campaign Manager\" --platform=win32 --arch=x64 --out=dist --overwrite --asar --prune=true --ignore=\"^/dist($|/)\" --ignore=\"^/data($|/)\""
+  },
+  "devDependencies": {
+    "@electron/packager": "20.0.3",
+    "electron": "43.2.0"
+  }
+}

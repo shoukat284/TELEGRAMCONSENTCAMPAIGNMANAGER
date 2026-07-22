@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telegram Consent Campaign Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">TG</div>
+        <div>
+          <strong>Consent Campaign</strong>
+          <span>Telegram Manager</span>
+        </div>
+      </div>
+
+      <nav id="navigation" class="navigation">
+        <button class="nav-item active" data-page="dashboard"><span>◫</span> Dashboard</button>
+        <button class="nav-item" data-page="bot"><span>◎</span> Bot Setup</button>
+        <button class="nav-item" data-page="subscribers"><span>♙</span> Subscribers</button>
+        <button class="nav-item" data-page="campaigns"><span>✦</span> Campaigns</button>
+        <button class="nav-item" data-page="deliveries"><span>⇢</span> Deliveries</button>
+        <button class="nav-item" data-page="logs"><span>≡</span> Logs</button>
+        <button class="nav-item" data-page="settings"><span>⚙</span> Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-line">
+          <span id="sidebarBotDot" class="status-dot"></span>
+          <span id="sidebarBotStatus">Bot stopped</span>
+        </div>
+        <small id="appVersion">Version 1.0.0</small>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p id="pageSubtitle">Opt-in subscriber and campaign overview</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="refreshButton" class="button secondary">Refresh</button>
+          <button id="botToggleButton" class="button primary">Start Bot</button>
+        </div>
+      </header>
+
+      <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+      <section id="page-dashboard" class="page active">
+        <div class="notice safety-notice">
+          <strong>Consent-only delivery:</strong>
+          campaigns are queued only for users who opened the bot and pressed <b>Subscribe</b>.
+        </div>
+
+        <div class="metric-grid">
+          <article class="metric-card">
+            <span>Active subscribers</span>
+            <strong id="metricActive">0</strong>
+            <small id="metricPending">0 pending confirmation</small>
+          </article>
+          <article class="metric-card">
+            <span>Sent today</span>
+            <strong id="metricSentToday">0</strong>
+            <small id="metricDailyLimit">Daily limit: —</small>
+          </article>
+          <article class="metric-card">
+            <span>Campaigns</span>
+            <strong id="metricCampaigns">0</strong>
+            <small id="metricRunning">0 running</small>
+          </article>
+          <article class="metric-card">
+            <span>Suppressed users</span>
+            <strong id="metricSuppressed">0</strong>
+            <small id="metricBlocked">0 blocked or invalid</small>
+          </article>
+        </div>
+
+        <div class="two-column">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Bot status</h2>
+                <p>Long-polling listener and acquisition link</p>
+              </div>
+              <span id="dashboardBotBadge" class="badge neutral">Stopped</span>
+            </div>
+            <div class="detail-list">
+              <div><span>Bot</span><strong id="dashboardBotName">Not configured</strong></div>
+              <div><span>Start link</span><code id="dashboardBotLink">Unavailable</code></div>
+              <div><span>Data folder</span><code id="dashboardDataPath">—</code></div>
+            </div>
+            <div class="button-row">
+              <button id="copyBotLinkDashboard" class="button secondary">Copy link</button>
+              <button id="openBotLinkDashboard" class="button secondary">Open bot</button>
+              <button id="openDataFolderDashboard" class="button ghost">Open data folder</button>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Recent activity</h2>
+                <p>Latest consent, delivery and campaign events</p>
+              </div>
+            </div>
+            <div id="recentActivity" class="activity-list empty-state">No activity yet.</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="page-bot" class="page">
+        <div class="two-column align-start">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Connect Telegram bot</h2>
+                <p>Paste the token issued by @BotFather.</p>
+              </div>
+              <span id="tokenBadge" class="badge neutral">No token</span>
+            </div>
+
+            <label class="field">
+              <span>Bot token</span>
+              <input id="botTokenInput" type="password" autocomplete="off" placeholder="123456789:AA...">
+              <small>The existing saved token is never displayed back to the interface.</small>
+            </label>
+
+            <div class="button-row">
+              <button id="saveTokenButton" class="button primary">Save and verify</button>
+              <button id="testBotButton" class="button secondary">Test connection</button>
+              <button id="clearTokenButton" class="button danger ghost">Remove token</button>
+            </div>
+
+            <div id="tokenWarning" class="notice warning hidden"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Listener control</h2>
+                <p>Receives /start, consent buttons and opt-out commands.</p>
+              </div>
+              <span id="botStatusBadge" class="badge neutral">Stopped</span>
+            </div>
+            <div class="detail-list">
+              <div><span>Connected bot</span><strong id="botConnectedName">—</strong></div>
+              <div><span>Polling offset</span><strong id="botPollOffset">0</strong></div>
+              <div><span>Started at</span><strong id="botStartedAt">—</strong></div>
+              <div><span>Last error</span><strong id="botLastError">None</strong></div>
+            </div>
+            <div class="button-row">
+              <button id="startBotButton" class="button primary">Start listener</button>
+              <button id="stopBotButton" class="button secondary">Stop listener</button>
+            </div>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Subscriber acquisition link</h2>
+              <p>Users must open this link, press Start and confirm subscription.</p>
+            </div>
+          </div>
+          <div class="copy-field">
+            <code id="botLinkField">Connect and verify a bot first.</code>
+            <button id="copyBotLink" class="button secondary">Copy</button>
+            <button id="openBotLink" class="button primary">Open</button>
+          </div>
+          <p class="helper-text">You may change the final start parameter, for example <code>?start=website</code> or <code>?start=whatsapp</code>, to record the acquisition source.</p>
+        </article>
+
+        <article class="panel">
+          <h2>Required user flow</h2>
+          <div class="flow-grid">
+            <div><span>1</span><strong>Open link</strong><small>User opens the bot in Telegram.</small></div>
+            <div><span>2</span><strong>Press Start</strong><small>The bot records a pending subscriber.</small></div>
+            <div><span>3</span><strong>Confirm</strong><small>User presses the Subscribe button.</small></div>
+            <div><span>4</span><strong>Receive campaigns</strong><small>Only active subscribers enter delivery queues.</small></div>
+          </div>
+        </article>
+      </section>
+
+      <section id="page-subscribers" class="page">
+        <article class="panel">
+          <div class="toolbar">
+            <div class="toolbar-group grow">
+              <input id="subscriberSearch" type="search" placeholder="Search ID, username or name">
+              <select id="subscriberStatusFilter">
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="pending">Pending</option>
+                <option value="opted_out">Opted out</option>
+                <option value="blocked">Blocked</option>
+                <option value="invalid">Invalid</option>
+              </select>
+            </div>
+            <button id="exportSubscribersButton" class="button secondary">Export CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Subscriber</th>
+                  <th>Chat ID</th>
+                  <th>Status</th>
+                  <th>Source</th>
+                  <th>Consent</th>
+                  <th>Last seen</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="subscriberTableBody"></tbody>
+            </table>
+          </div>
+          <div id="subscriberEmpty" class="empty-state hidden">No subscribers match this filter.</div>
+        </article>
+      </section>
+
+      <section id="page-campaigns" class="page">
+        <div class="two-column campaign-layout align-start">
+          <article class="panel sticky-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Create campaign</h2>
+                <p>Recipients are snapshotted from active opted-in subscribers when started.</p>
+              </div>
+            </div>
+            <form id="campaignForm">
+              <label class="field">
+                <span>Campaign name</span>
+                <input id="campaignName" required maxlength="200" placeholder="Weekly market update">
+              </label>
+              <label class="field">
+                <span>Message</span>
+                <textarea id="campaignMessage" required maxlength="4000" rows="9" placeholder="Write the campaign message..."></textarea>
+                <small><span id="campaignCharacterCount">0</span>/4000 characters</small>
+              </label>
+              <div class="field-grid">
+                <label class="field">
+                  <span>Schedule (optional)</span>
+                  <input id="campaignSchedule" type="datetime-local">
+                </label>
+                <label class="field">
+                  <span>Delay between sends</span>
+                  <select id="campaignInterval">
+                    <option value="1000">1 second</option>
+                    <option value="1500" selected>1.5 seconds</option>
+                    <option value="2000">2 seconds</option>
+                    <option value="3000">3 seconds</option>
+                    <option value="5000">5 seconds</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Campaign recipient cap</span>
+                  <input id="campaignLimit" type="number" min="0" value="0">
+                  <small>0 means every active subscriber.</small>
+                </label>
+                <label class="field">
+                  <span>Campaign daily cap</span>
+                  <input id="campaignDailyLimit" type="number" min="0" value="0">
+                  <small>0 uses only the global daily cap.</small>
+                </label>
+              </div>
+              <label class="checkbox-field">
+                <input id="campaignUnsubscribe" type="checkbox" checked>
+                <span>Include an Unsubscribe button</span>
+              </label>
+              <div class="button-row">
+                <button type="submit" class="button primary">Create campaign</button>
+                <button id="clearCampaignForm" type="button" class="button ghost">Clear</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Campaign history</h2>
+                <p>Start, pause, resume or cancel campaigns.</p>
+              </div>
+            </div>
+            <div id="campaignList" class="campaign-list"></div>
+            <div id="campaignEmpty" class="empty-state hidden">No campaigns have been created.</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="page-deliveries" class="page">
+        <article class="panel">
+          <div class="toolbar">
+            <div class="toolbar-group grow">
+              <input id="deliverySearch" type="search" placeholder="Search campaign, subscriber or error">
+              <select id="deliveryStatusFilter">
+                <option value="">All statuses</option>
+                <option value="queued">Queued</option>
+                <option value="retry">Retry</option>
+                <option value="sending">Sending</option>
+                <option value="sent">Sent</option>
+                <option value="failed">Failed</option>
+                <option value="skipped">Skipped</option>
+                <option value="uncertain">Uncertain</option>
+              </select>
+              <select id="deliveryCampaignFilter">
+                <option value="">All campaigns</option>
+              </select>
+            </div>
+            <button id="exportDeliveriesButton" class="button secondary">Export CSV</button>
+          </div>
+          <div class="notice warning">
+            <strong>Uncertain</strong> means the app closed after sending began but before Telegram’s result was safely recorded. It is never retried automatically to prevent duplicate messages.
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Campaign</th>
+                  <th>Subscriber</th>
+                  <th>Status</th>
+                  <th>Attempts</th>
+                  <th>Updated</th>
+                  <th>Result / error</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="deliveryTableBody"></tbody>
+            </table>
+          </div>
+          <div id="deliveryEmpty" class="empty-state hidden">No delivery records match this filter.</div>
+        </article>
+      </section>
+
+      <section id="page-logs" class="page">
+        <article class="panel">
+          <div class="toolbar">
+            <div class="toolbar-group grow">
+              <input id="logSearch" type="search" placeholder="Search logs">
+              <select id="logLevelFilter">
+                <option value="">All levels</option>
+                <option value="info">Info</option>
+                <option value="warn">Warning</option>
+                <option value="error">Error</option>
+                <option value="debug">Debug</option>
+              </select>
+            </div>
+          </div>
+          <div id="logList" class="log-list"></div>
+          <div id="logEmpty" class="empty-state hidden">No logs match this filter.</div>
+        </article>
+      </section>
+
+      <section id="page-settings" class="page">
+        <form id="settingsForm">
+          <div class="two-column align-start">
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Consent messages</h2>
+                  <p>These texts are shown directly inside the Telegram bot.</p>
+                </div>
+              </div>
+              <label class="field">
+                <span>Consent prompt</span>
+                <textarea id="settingConsentText" rows="5" maxlength="3500"></textarea>
+              </label>
+              <label class="field">
+                <span>Consent text version</span>
+                <input id="settingConsentVersion" maxlength="32">
+                <small>Increase this when the consent wording materially changes.</small>
+              </label>
+              <label class="field">
+                <span>Confirmation message</span>
+                <textarea id="settingConfirmationText" rows="4" maxlength="3500"></textarea>
+              </label>
+              <label class="field">
+                <span>Declined message</span>
+                <textarea id="settingDeclinedText" rows="3" maxlength="3500"></textarea>
+              </label>
+              <label class="field">
+                <span>Unsubscribe confirmation</span>
+                <textarea id="settingUnsubscribeText" rows="3" maxlength="3500"></textarea>
+              </label>
+              <label class="field">
+                <span>Already subscribed message</span>
+                <textarea id="settingAlreadyActiveText" rows="3" maxlength="3500"></textarea>
+              </label>
+            </article>
+
+            <article class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Campaign safety controls</h2>
+                  <p>Global limits apply across all campaigns.</p>
+                </div>
+              </div>
+              <div class="field-grid">
+                <label class="field">
+                  <span>Default send delay (ms)</span>
+                  <input id="settingInterval" type="number" min="1000" max="60000">
+                </label>
+                <label class="field">
+                  <span>Global daily limit</span>
+                  <input id="settingDailyLimit" type="number" min="1" max="1000000">
+                </label>
+                <label class="field">
+                  <span>Maximum retries</span>
+                  <input id="settingMaxRetries" type="number" min="0" max="10">
+                </label>
+                <label class="field">
+                  <span>Failure window</span>
+                  <input id="settingFailureWindow" type="number" min="5" max="200">
+                </label>
+                <label class="field">
+                  <span>Pause threshold (%)</span>
+                  <input id="settingFailureThreshold" type="number" min="5" max="100">
+                </label>
+              </div>
+              <label class="field">
+                <span>Campaign footer (optional)</span>
+                <textarea id="settingCampaignFooter" rows="3" maxlength="1000" placeholder="Use /stop to unsubscribe"></textarea>
+              </label>
+              <label class="checkbox-field">
+                <input id="settingDisablePreview" type="checkbox">
+                <span>Disable link previews in campaign messages</span>
+              </label>
+              <label class="checkbox-field">
+                <input id="settingAutoStartBot" type="checkbox">
+                <span>Start the bot listener when the app opens</span>
+              </label>
+              <label class="checkbox-field">
+                <input id="settingAutoStartCampaigns" type="checkbox">
+                <span>Automatically start scheduled campaigns when due</span>
+              </label>
+              <div class="button-row">
+                <button type="submit" class="button primary">Save settings</button>
+                <button id="backupDatabaseButton" type="button" class="button secondary">Back up database</button>
+                <button id="openDataFolderSettings" type="button" class="button ghost">Open data folder</button>
+              </div>
+            </article>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 id="confirmTitle">Confirm action</h2>
+      <p id="confirmMessage"></p>
+      <div class="button-row end">
+        <button id="confirmCancel" class="button secondary">Cancel</button>
+        <button id="confirmAccept" class="button danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
