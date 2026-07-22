@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subscriber Imports</title>
+  <link rel="stylesheet" href="import.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="eyebrow">Consent-safe migration</p>
+        <h1>Subscriber Imports</h1>
+        <p class="subtle">Import verified opt-ins for migration, or import Telegram exporter records as non-messaging prospects for later matching.</p>
+      </div>
+      <button id="refreshButton" class="secondary">Refresh</button>
+    </header>
+
+    <section class="warning">
+      <strong>Important:</strong> Exporter prospects are never added to campaign recipients and are never messaged automatically. They become campaign-eligible only after opening the bot and pressing <strong>Subscribe</strong>.
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Verified subscriber migration</h2>
+        <p>Use a CSV exported from another installation of this campaign manager. Required evidence: <code>chat_id</code>, <code>telegram_user_id</code>, <code>status=active</code>, <code>consent_at</code> and <code>consent_text_version</code>.</p>
+        <button id="importVerifiedButton">Import verified subscribers</button>
+      </article>
+
+      <article class="card">
+        <h2>Telegram exporter prospects</h2>
+        <p>Import identity fields such as <code>UserID</code>, <code>Username</code>, names and target information. These records are used only for matching and conversion reporting.</p>
+        <button id="importProspectsButton">Import exporter prospects</button>
+      </article>
+
+      <article class="card">
+        <h2>Opt-in invitation</h2>
+        <p>Copy a general announcement containing the bot link. Post it only in channels, groups, websites or customer communications where you are permitted to invite people.</p>
+        <button id="copyInvitationButton">Copy opt-in announcement</button>
+      </article>
+    </section>
+
+    <section class="stats" id="stats"></section>
+
+    <section class="table-card">
+      <div class="table-header">
+        <div>
+          <h2>Prospect matching report</h2>
+          <p class="subtle">Unmatched → Started bot → Subscribed</p>
+        </div>
+        <div class="actions">
+          <select id="statusFilter">
+            <option value="">All statuses</option>
+            <option value="unmatched">Unmatched</option>
+            <option value="started">Started bot</option>
+            <option value="subscribed">Subscribed</option>
+            <option value="suppressed">Suppressed</option>
+          </select>
+          <input id="searchInput" placeholder="Search ID, username or name">
+          <button id="exportProspectsButton" class="secondary">Export report</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Status</th><th>User</th><th>Telegram ID</th><th>Source target</th><th>Matched chat</th><th>Updated</th></tr></thead>
+          <tbody id="prospectRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <script src="import.js"></script>
+</body>
+</html>

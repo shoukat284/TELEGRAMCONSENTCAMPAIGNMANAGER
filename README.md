@@ -1,4 +1,4 @@
-# Telegram Consent Campaign Manager
+# Telegram Consent Campaign Manager v1.1
 
 A Windows-friendly Electron desktop application for this verified flow:
 
@@ -8,7 +8,7 @@ The app uses Telegram's HTTP Bot API, long polling, inline consent buttons and a
 
 ## Main features
 
-- Secure bot-token storage through Electron `safeStorage` when available.
+- Secure bot-token storage through Electron `safeStorage`; new tokens are not stored when OS encryption is unavailable.
 - Automatic removal of an existing webhook before long polling starts.
 - `/start` acquisition with source parameters such as `?start=website`.
 - Explicit **Subscribe** and **No thanks** buttons.
@@ -18,11 +18,14 @@ The app uses Telegram's HTTP Bot API, long polling, inline consent buttons and a
 - Controlled per-recipient delay with a minimum of one second.
 - Global daily cap, optional campaign daily cap and campaign recipient cap.
 - Telegram `retry_after` support for HTTP 429 responses.
+- Automatic next-day resume after global or campaign daily limits.
 - Retries for temporary network/server failures.
 - Automatic pause when the recent failure rate reaches the configured threshold.
 - Unique campaign-recipient delivery records to prevent ordinary duplicate queuing.
 - Crash-safe `uncertain` status: an interrupted in-flight message is never automatically resent.
-- Subscriber, delivery and log CSV export.
+- Strict verified-subscriber migration and non-messaging prospect import.
+- Prospect matching funnel: unmatched → started bot → subscribed.
+- Subscriber, prospect, delivery and log CSV export.
 - SQLite database backup from the desktop interface.
 - No native npm database dependency: it uses Electron 43's built-in Node `node:sqlite` module.
 
@@ -79,9 +82,14 @@ Important files:
 
 Do not copy only the `-wal` or `-shm` files. Use the app's **Back up database** action for a consistent backup.
 
-## Consent behavior
+## Consent and import behavior
 
-An exported Telegram member ID is not imported as an active subscriber. The desktop app obtains a private `chat_id` only after the user interacts with the bot. The subscriber becomes active only after pressing the inline **Subscribe** button. Opting out immediately cancels that subscriber's unsent queue entries.
+The Subscribers page provides two separate import paths:
+
+1. **Import verified subscribers** — intended only for migration from another installation. Each accepted row must contain `chat_id`, `telegram_user_id`, `status=active`, `consent_at` and `consent_text_version`. Existing opted-out, blocked or invalid records are never reactivated.
+2. **Import exporter prospects** — accepts identity fields such as `UserID`, `Username`, `FirstName`, `LastName`, `PhoneIfVisible`, `TargetTitle` and `TargetID`. These records remain outside the campaign subscriber table and are never messaged automatically. They are matched only when the same person later opens the bot. The prospect becomes `subscribed` only after pressing **Subscribe**.
+
+An exported Telegram member ID is therefore never converted directly into an active campaign recipient. Opting out immediately cancels that subscriber's unsent queue entries.
 
 ## Important operating rules
 

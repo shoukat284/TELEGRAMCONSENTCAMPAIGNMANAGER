@@ -20,8 +20,12 @@ contextBridge.exposeInMainWorld('campaignApp', {
   stopBot: () => invoke('bot:stop'),
 
   listSubscribers: query => invoke('subscribers:list', query),
+  importVerifiedSubscribers: () => invoke('subscribers:import-verified'),
+  importProspects: () => invoke('prospects:import'),
+  listProspects: query => invoke('prospects:list', query),
   suppressSubscriber: payload => invoke('subscribers:suppress', payload),
   exportSubscribers: () => invoke('export:subscribers'),
+  exportProspects: () => invoke('export:prospects'),
 
   listCampaigns: query => invoke('campaigns:list', query),
   createCampaign: input => invoke('campaigns:create', input),
