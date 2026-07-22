@@ -10,15 +10,23 @@ const {
   shell,
   safeStorage,
   clipboard,
+  Menu,
 } = require('electron');
 const { AppDatabase } = require('./lib/database');
+const { installDatabaseExtensions } = require('./lib/database-extensions');
 const { TokenStore } = require('./lib/token-store');
 const { TelegramApi } = require('./lib/telegram-api');
 const { BotService } = require('./lib/bot-service');
 const { CampaignEngine } = require('./lib/campaign-engine');
-const { rowsToCsv, cleanText } = require('./lib/utils');
+const { rowsToCsv, cleanText, isAllowedTelegramUrl } = require('./lib/utils');
+const {
+  parseCsvText,
+  normalizeVerifiedSubscriberRows,
+  normalizeProspectRows,
+} = require('./lib/csv-import');
 
 let mainWindow = null;
+let importWindow = null;
 let database = null;
 let tokenStore = null;
 let telegramApi = null;
@@ -39,9 +47,55 @@ if (!gotLock) {
 }
 
 function notifyDataChanged(kind = 'all') {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('app:data-changed', { kind, time: new Date().toISOString() });
+  const payload = { kind, time: new Date().toISOString() };
+  for (const window of [mainWindow, importWindow]) {
+    if (window && !window.isDestroyed()) window.webContents.send('app:data-changed', payload);
   }
+}
+
+function createImportWindow() {
+  if (importWindow && !importWindow.isDestroyed()) {
+    importWindow.focus();
+    return;
+  }
+  importWindow = new BrowserWindow({
+    width: 1120,
+    height: 760,
+    minWidth: 900,
+    minHeight: 620,
+    parent: mainWindow || undefined,
+    show: false,
+    backgroundColor: '#0b1220',
+    title: 'Subscriber Imports',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      devTools: !app.isPackaged,
+    },
+  });
+  importWindow.loadFile(path.join(__dirname, 'renderer', 'import.html'));
+  importWindow.once('ready-to-show', () => importWindow.show());
+  importWindow.on('closed', () => { importWindow = null; });
+  importWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedTelegramUrl(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+}
+
+function installApplicationMenu() {
+  const template = [
+    {
+      label: 'Tools',
+      submenu: [
+        { label: 'Subscriber Imports', accelerator: 'CmdOrCtrl+I', click: createImportWindow },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 function createWindow() {
@@ -58,22 +112,21 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      devTools: true,
+      devTools: !app.isPackaged,
     },
   });
 
-  mainWindow.removeMenu();
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    if (isAllowedTelegramUrl(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 }
 
 function initServices() {
   const dataDir = app.getPath('userData');
-  database = new AppDatabase(path.join(dataDir, 'campaign-manager.sqlite'));
+  database = installDatabaseExtensions(new AppDatabase(path.join(dataDir, 'campaign-manager.sqlite')));
   tokenStore = new TokenStore(path.join(dataDir, 'bot-token.json'), safeStorage);
   telegramApi = new TelegramApi(
     () => tokenStore.get(),
@@ -104,6 +157,19 @@ function overview() {
     settings: database.getSettings(),
     dashboard: database.dashboardSummary(),
   };
+}
+
+async function selectCsvFile(title) {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title,
+    properties: ['openFile'],
+    filters: [{ name: 'CSV files', extensions: ['csv'] }],
+  });
+  if (result.canceled || !result.filePaths?.[0]) return null;
+  const filePath = result.filePaths[0];
+  const rows = parseCsvText(fs.readFileSync(filePath, 'utf8'));
+  if (!rows.length) throw new Error('The selected CSV contains no data rows.');
+  return { filePath, rows };
 }
 
 function registerIpcHandlers() {
@@ -151,6 +217,23 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('subscribers:list', (_event, query) => database.listSubscribers(query || {}));
+  ipcMain.handle('subscribers:import-verified', async () => {
+    const selection = await selectCsvFile('Import verified opt-in subscribers');
+    if (!selection) return { canceled: true };
+    const records = normalizeVerifiedSubscriberRows(selection.rows);
+    const summary = database.importVerifiedSubscribers(records, path.basename(selection.filePath));
+    notifyDataChanged('subscribers');
+    return { canceled: false, filePath: selection.filePath, ...summary };
+  });
+  ipcMain.handle('prospects:import', async () => {
+    const selection = await selectCsvFile('Import Telegram prospects for later opt-in matching');
+    if (!selection) return { canceled: true };
+    const records = normalizeProspectRows(selection.rows);
+    const summary = database.importProspects(records, path.basename(selection.filePath));
+    notifyDataChanged('subscribers');
+    return { canceled: false, filePath: selection.filePath, ...summary };
+  });
+  ipcMain.handle('prospects:list', (_event, query) => database.listProspects(query || {}));
   ipcMain.handle('subscribers:suppress', (_event, { chatId, reason }) => {
     const result = database.suppressSubscriber(String(chatId), cleanText(reason, 500) || 'Manually suppressed in desktop app.');
     notifyDataChanged('subscribers');
@@ -211,6 +294,23 @@ function registerIpcHandlers() {
     return { canceled: false, filePath: result.filePath, rows: rows.length };
   });
 
+  ipcMain.handle('export:prospects', async () => {
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export Telegram prospect matching report',
+      defaultPath: path.join(app.getPath('documents'), 'telegram_prospect_matching_report.csv'),
+      filters: [{ name: 'CSV files', extensions: ['csv'] }],
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+    const rows = database.exportProspects();
+    const columns = [
+      'prospect_key','telegram_user_id','username','first_name','last_name','phone_if_visible',
+      'source','target_title','target_id','status','matched_chat_id','imported_at','started_at',
+      'subscribed_at','updated_at','note',
+    ];
+    fs.writeFileSync(result.filePath, rowsToCsv(rows, columns), 'utf8');
+    return { canceled: false, filePath: result.filePath, rows: rows.length };
+  });
+
   ipcMain.handle('export:deliveries', async () => {
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'Export delivery report',
@@ -252,7 +352,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('app:open-external', async (_event, url) => {
     const cleanUrl = cleanText(url, 500);
-    if (!/^https:\/\/(?:t\.me|telegram\.me)\//i.test(cleanUrl)) {
+    if (!isAllowedTelegramUrl(cleanUrl)) {
       throw new Error('Only Telegram HTTPS links can be opened from this action.');
     }
     await shell.openExternal(cleanUrl);
@@ -264,6 +364,7 @@ app.whenReady().then(async () => {
   initServices();
   registerIpcHandlers();
   createWindow();
+  installApplicationMenu();
 
   const settings = database.getSettings();
   if (settings.autoStartBot && tokenStore.status().hasToken) {
@@ -284,7 +385,11 @@ app.on('before-quit', event => {
   if (isQuitting) return;
   isQuitting = true;
   if (campaignEngine) campaignEngine.stop();
-  if (botService) botService.running = false;
+  if (botService) {
+    botService.running = false;
+    botService.pollGeneration += 1;
+    botService.pollAbortController?.abort();
+  }
   try {
     database?.close();
   } catch {

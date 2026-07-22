@@ -1,4 +1,4 @@
-TELEGRAM CONSENT CAMPAIGN MANAGER - QUICK START
+TELEGRAM CONSENT CAMPAIGN MANAGER v1.1 - QUICK START
 ================================================
 
 1. Install Node.js 24 LTS from nodejs.org.
@@ -12,8 +12,9 @@ TELEGRAM CONSENT CAMPAIGN MANAGER - QUICK START
 8. Copy the bot acquisition link displayed by the app.
 9. A user opens the link, presses Start, then presses Subscribe.
 10. Confirm that the user appears under Subscribers with status Active.
-11. Open Campaigns, create a campaign, and select Start now.
-12. The app sends only to Active subscribers and includes an Unsubscribe button.
+11. Optional: under Subscribers, import a verified-subscriber backup or import exporter prospects for later matching.
+12. Open Campaigns, create a campaign, and select Start now.
+13. The app sends only to Active subscribers and includes an Unsubscribe button.
 
 TO BUILD A WINDOWS EXECUTABLE FOLDER
 ------------------------------------
@@ -26,5 +27,7 @@ IMPORTANT
 - Never share the @BotFather token.
 - Keep the app running to receive /start and unsubscribe events through long polling.
 - Back up the database regularly from Settings.
-- Do not manually add strangers as active subscribers. The app intentionally has no such feature.
+- Exporter prospect import does not message users and does not make them Active.
+- Use the copied opt-in announcement in places where you are allowed to invite people.
+- Verified import is only for records that already contain consent evidence.
 - The first Windows build is unsigned, so SmartScreen may show an Unknown Publisher warning.

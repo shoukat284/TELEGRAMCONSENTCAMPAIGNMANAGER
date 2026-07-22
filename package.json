@@ -1,10 +1,10 @@
 {
   "name": "telegram-consent-campaign-manager",
   "productName": "Telegram Consent Campaign Manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Consent-based Telegram bot subscription and campaign manager for Windows desktop.",
   "main": "main.js",
-  "author": "OpenAI",
+  "author": "Shoukat Khan",
   "license": "MIT",
   "private": true,
   "engines": {
